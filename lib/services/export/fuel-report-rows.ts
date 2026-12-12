@@ -37,6 +37,9 @@ function buildDistanceMap(expenses: FuelExpenseWithVehicleRow[]): Record<string,
   sorted.forEach((exp) => {
     const vId = exp.vehicle_id;
     const currentOdo = Number(exp.odometer_reading || 0);
+    // Skip missing odometer readings (0): they would make the next
+    // reading look like a trip of the whole odometer value.
+    if (currentOdo <= 0) return;
     if (vehicleOdometerMap[vId] !== undefined) {
       const dist = currentOdo - vehicleOdometerMap[vId];
       if (dist > 0) {

@@ -167,22 +167,34 @@ function calculateAnalyticsFromRows(
         totalCost: 0,
         totalLiters: 0,
         entryCount: 0,
-        minOdometer: odo,
-        maxOdometer: odo,
+        minOdometer: Infinity,
+        maxOdometer: -Infinity,
       };
     }
 
     vehicleStatsMap[vId].totalCost += cost;
     vehicleStatsMap[vId].totalLiters += liters;
     vehicleStatsMap[vId].entryCount += 1;
-    vehicleStatsMap[vId].minOdometer = Math.min(vehicleStatsMap[vId].minOdometer, odo);
-    vehicleStatsMap[vId].maxOdometer = Math.max(vehicleStatsMap[vId].maxOdometer, odo);
+    // A missing odometer (0) must not count as the lowest reading,
+    // otherwise the whole odometer value is counted as distance.
+    if (odo > 0) {
+      vehicleStatsMap[vId].minOdometer = Math.min(vehicleStatsMap[vId].minOdometer, odo);
+      vehicleStatsMap[vId].maxOdometer = Math.max(vehicleStatsMap[vId].maxOdometer, odo);
+    }
   });
 
+  // Consumption and cost per km only use vehicles that have a distance,
+  // so fuel from vehicles without odometer readings does not inflate them.
   let totalDistance = 0;
+  let litersWithDistance = 0;
+  let costWithDistance = 0;
   Object.values(vehicleStatsMap).forEach((stat) => {
     const dist = stat.maxOdometer - stat.minOdometer;
-    if (dist > 0) totalDistance += dist;
+    if (Number.isFinite(dist) && dist > 0) {
+      totalDistance += dist;
+      litersWithDistance += stat.totalLiters;
+      costWithDistance += stat.totalCost;
+    }
   });
 
   const costByVehicle: VehicleCostBreakdown[] = Object.values(vehicleStatsMap)
@@ -197,8 +209,8 @@ function calculateAnalyticsFromRows(
     }))
     .sort((a, b) => b.totalCost - a.totalCost);
 
-  const avgConsumption = totalDistance > 0 ? roundToTwoDecimals((totalLiters / totalDistance) * 100) : 0;
-  const costPerKm = totalDistance > 0 ? roundToTwoDecimals(totalFuelCost / totalDistance) : 0;
+  const avgConsumption = totalDistance > 0 ? roundToTwoDecimals((litersWithDistance / totalDistance) * 100) : 0;
+  const costPerKm = totalDistance > 0 ? roundToTwoDecimals(costWithDistance / totalDistance) : 0;
 
   return {
     totalFuelCost: roundToTwoDecimals(totalFuelCost),
